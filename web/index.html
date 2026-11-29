@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MADS Live Demo</title>
+<meta name="description" content="A MADS network (broker, signal source, low-pass filter and dashboard) running in your browser on a Linux kernel compiled to WebAssembly.">
+<link rel="stylesheet" href="vendor/xterm/xterm.css">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --border: #d9dce1;
+    --text: #1d2026;
+    --muted: #5d6470;
+    --accent: #2f6fde;
+    --term-bg: #15181d;
+    --ok: #1f8a4c;
+    --warn: #b36b00;
+    --err: #c23b32;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115;
+      --panel: #171a20;
+      --border: #2a2f38;
+      --text: #e6e8eb;
+      --muted: #9aa1ad;
+      --accent: #6b9cff;
+      --ok: #4cc27e;
+      --warn: #e0a040;
+      --err: #ef6b61;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --panel: #171a20; --border: #2a2f38; --text: #e6e8eb;
+    --muted: #9aa1ad; --accent: #6b9cff; --ok: #4cc27e; --warn: #e0a040; --err: #ef6b61;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header, main, footer { max-width: 1600px; margin: 0 auto; padding: 0 16px; }
+  header { padding-top: 20px; padding-bottom: 12px; }
+  h1 { font-size: 1.45rem; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  #status {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+    padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--panel); font-size: .85rem; color: var(--muted);
+  }
+  #status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+  #status[data-state="ok"]::before { background: var(--ok); }
+  #status[data-state="err"]::before { background: var(--err); }
+  main {
+    display: grid; gap: 12px; padding-bottom: 16px;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-areas: "terms dash";
+    height: max(600px, calc(100vh - 200px));
+  }
+  .terms { grid-area: terms; display: grid; gap: 12px; grid-template-rows: repeat(3, minmax(0, 1fr)); min-height: 0; }
+  .terms .panel { min-height: 0; }
+  .dash { grid-area: dash; min-height: 0; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  }
+  .panel > h2 {
+    margin: 0; padding: 7px 12px; font-size: .9rem; font-weight: 600;
+    border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: baseline;
+  }
+  .panel > h2 small { font-weight: 400; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .term { flex: 1; min-height: 0; background: var(--term-bg); padding: 6px; overflow: hidden; }
+  .screen { position: relative; background: #15181d; flex: 1; min-height: 0; }
+  .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; outline: none; cursor: none; }
+  .screen canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  #overlay {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    color: #c9ced6; background: #15181d; font-size: .95rem; padding: 16px;
+  }
+  #overlay[hidden] { display: none; }
+  .hint { margin: 0; padding: 7px 12px; color: var(--muted); font-size: .82rem; border-top: 1px solid var(--border); }
+  footer { color: var(--muted); font-size: .82rem; padding-bottom: 24px; }
+  footer a, header a { color: var(--accent); }
+  @media (max-width: 980px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dash" "terms"; height: auto; }
+    .terms { grid-template-rows: none; }
+    .term { height: 240px; flex: none; }
+    .screen { flex: none; aspect-ratio: 16 / 9; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MADS, live in your browser</h1>
+  <p>A real MADS v3 network running in this tab: a broker, a <code>signals.plugin</code> source, a custom <code>lowpass.plugin</code> filter and the MADS dashboard.
+     It runs on a Linux kernel compiled to WebAssembly, with nothing to install and no server.</p>
+  <div id="status" role="status">Loading…</div>
+</header>
+<main>
+  <section class="terms" aria-label="Agent terminals">
+    <div class="panel"><h2>Broker <small id="cmd-broker"></small></h2><div class="term" id="term-broker"></div></div>
+    <div class="panel"><h2>Source <small id="cmd-source"></small></h2><div class="term" id="term-source"></div></div>
+    <div class="panel"><h2>Filter <small id="cmd-filter"></small></h2><div class="term" id="term-filter"></div></div>
+  </section>
+  <section class="dash panel" aria-label="MADS dashboard">
+    <h2>Dashboard <small>mads-dashboard on X11, inside the VM</small></h2>
+    <div class="screen">
+      <canvas id="screen" width="1280" height="720" tabindex="0" aria-label="MADS dashboard display"></canvas>
+      <div id="overlay">Booting Linux…</div>
+    </div>
+    <p class="hint">Click the dashboard to interact with it. The terminals are live shells: press Ctrl-C in one to stop an agent, then ↑ and Enter to start it again.</p>
+  </section>
+</main>
+<footer>
+  Everything runs in your browser: <a href="https://github.com/pithings/unkernel">unkernel</a> (Linux 7 compiled to WebAssembly, GPL-2.0 / MIT) boots Debian 13 for arm64,
+  with the stock <a href="https://mads-net.github.io">MADS</a> v3.0.0 packages. Needs a browser with JSPI: Chrome or Edge 137+, Firefox 153+, Safari 27+.
+</footer>
+<script src="vendor/xterm/xterm.js"></script>
+<script src="vendor/xterm/addon-fit.js"></script>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

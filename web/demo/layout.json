@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "window": 20,
+  "buffer": 120,
+  "scripts": [],
+  "views": [
+    {
+      "id": 1,
+      "options": {
+        "cursor": false,
+        "markers": false,
+        "snap": false
+      },
+      "sources": [
+        "/lowpass/raw/temperature",
+        "/lowpass/filtered/temperature"
+      ],
+      "type": "Time series"
+    },
+    {
+      "id": 2,
+      "options": {
+        "cursor": false,
+        "markers": false,
+        "snap": false
+      },
+      "sources": [
+        "/lowpass/raw/pressure",
+        "/lowpass/filtered/pressure"
+      ],
+      "type": "Time series"
+    }
+  ],
+  "imgui_ini": "[Window][Sources]\nPos=0,21\nSize=281,567\nCollapsed=0\nDockId=0x00000003,0\nLastUsed=20261129\n\n[Window][Scripts]\nPos=0,21\nSize=281,567\nCollapsed=0\nDockId=0x00000003,1\nLastUsed=20261129\n\n[Window][Timeline]\nPos=0,590\nSize=1280,130\nCollapsed=0\nDockId=0x00000002,0\nLastUsed=20261129\n\n[Window][Views]\nPos=283,21\nSize=997,284\nCollapsed=0\nDockId=0x00000005,0\nLastUsed=20261129\n\n[Window][WindowOverViewport_11111111]\nPos=0,21\nSize=1280,699\nCollapsed=0\nLastUsed=20261129\n\n[Window][view1]\nPos=283,21\nSize=997,284\nCollapsed=0\nDockId=0x00000005,1\nLastUsed=20261129\n\n[Window][view2]\nPos=283,307\nSize=997,281\nCollapsed=0\nDockId=0x00000006,0\nLastUsed=20261129\n\n[Docking][Data]\nDockSpace       ID=0x08BD597D Window=0x1BBC0F80 Pos=0,21 Size=1280,699 Split=Y\n  DockNode      ID=0x00000001 Parent=0x08BD597D SizeRef=1280,588 Split=X\n    DockNode    ID=0x00000003 Parent=0x00000001 SizeRef=281,588 Selected=0x514630F6\n    DockNode    ID=0x00000004 Parent=0x00000001 SizeRef=997,588 Split=Y Selected=0x4CCC18C3\n      DockNode  ID=0x00000005 Parent=0x00000004 SizeRef=997,284 CentralNode=1 Selected=0xE1A88A8B\n      DockNode  ID=0x00000006 Parent=0x00000004 SizeRef=997,281 Selected=0xA99B3A7F\n  DockNode      ID=0x00000002 Parent=0x08BD597D SizeRef=1280,130 Selected=0x4F89F0DC\n\n"
+}

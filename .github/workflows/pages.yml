@@ -1,0 +1,53 @@
+# Publishes web/ to GitHub Pages. The disk image parts are in Git LFS: the
+# checkout fetches them, so Pages serves the real files, not LFS pointers.
+# Repository settings: Pages -> Build and deployment -> Source: GitHub Actions.
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      - name: Check that the image parts are real files, not LFS pointers
+        run: |
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync("web/img/mads-demo.json"));
+            for (const p of m.parts) {
+              const size = fs.statSync("web/img/" + p.file).size;
+              if (size !== p.size) throw new Error(`${p.file}: ${size} bytes, manifest says ${p.size} (LFS pointer?)`);
+            }
+            console.log(`${m.parts.length} parts, ${m.size} bytes: OK`);
+          '
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

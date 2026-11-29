@@ -1,0 +1,4 @@
+build/
+web/img-test/
+node_modules/
+*.log

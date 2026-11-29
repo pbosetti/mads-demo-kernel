@@ -1,0 +1,1 @@
+web/img/*.erofs.* filter=lfs diff=lfs merge=lfs -text
