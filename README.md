@@ -18,12 +18,14 @@ web/                     the static site (publish this folder)
     layout.json          dashboard layout (two time series, raw vs filtered)
     xorg.conf            Xorg on /dev/fb0 with the unkernel keyboard/tablet
     start-dashboard.sh   starts Xorg, then mads-dashboard, sized to the screen
-  img/                   the root image in 45 MB parts (Git LFS) + manifest
+  img/                   the root image in 45 MB parts (Git LFS), manifest, prefetch trace
   vendor/unkernel/       unkernel web SDK (npm `unkernel`, MIT + GPL-2.0)
   vendor/xterm/          xterm.js 5.5 + fit addon (MIT)
 plugins/lowpass/         the demo filter plugin (C++, MADS plugin API P9)
 plugins/build-plugins.sh cross-compiles signals.plugin and lowpass.plugin (aarch64)
 image/                   image build: build-image.sh (host) + guest-build.sh (guest)
+image/llvm-stub/         the stand-in for libLLVM (see below) and its generator
+tools/                   record-trace.cjs (prefetch trace), check-page.cjs (headless check)
 .github/workflows/       pages.yml: publishes web/ to GitHub Pages
 serve.mjs                local static server with HTTP Range support
 split-image.mjs          splits the image under GitHub's 100 MB file limit
@@ -43,8 +45,12 @@ node serve.mjs web 8080      # then open http://localhost:8080/
 ```
 
 `python -m http.server` does not work: it ignores HTTP Range requests.
-URL parameters: `?gl=0` uses Mesa's llvmpipe instead of WebGL2 (much slower),
-and `?image=URL` boots another image (`.json` manifest or plain `.erofs`).
+`DELAY=40 node serve.mjs ...` adds 40 ms to every response, to see the page
+as a visitor on a real network does.
+
+URL parameters, for testing: `?image=URL` boots another image (`.json`
+manifest or plain `.erofs`), `?prefetch=0` turns off the prefetch trace,
+`?block=N` changes the disk's block size (bytes; 65536 by default).
 
 ## Building the image
 
@@ -55,12 +61,15 @@ The image is Debian 13 (unkernel's `debian` distro) plus:
   xinit x11-xserver-utils libgl1 libglx-mesa0 libgl1-mesa-dri mesa-utils
   fonts-dejavu-core xterm xdotool` (`--no-install-recommends`)
 - `signals.plugin` and `lowpass.plugin` in `/usr/local/lib`
+- a stub in place of `libLLVM.so.19.1` (and no `libz3`), see below
 
 Steps (on Linux x86-64, Node 24):
 
 ```sh
 plugins/build-plugins.sh            # cross-compiles signals.plugin and lowpass.plugin
 image/build-image.sh build/plugins/signals/signals.plugin build/plugins/lowpass/lowpass.plugin
+node serve.mjs web 8080 &           # then record the prefetch trace for the new image:
+node tools/record-trace.cjs http://localhost:8080/ web/img/mads-demo.trace.json
 ```
 
 `build-image.sh` boots unkernel's Debian with the Node CLI, runs
@@ -74,9 +83,27 @@ kernel has no lzma support, and its lz4 path traps in `z_erofs_gbuf_growsize`
 (both found while building this). Ubuntu 24.04's erofs-utils (1.7) has no
 zstd, which is why the image is built inside the guest with Debian's.
 
-Commit the new parts and manifest as usual: `.gitattributes` sends
+**The LLVM stub.** Debian's Mesa (`libgallium`) links LLVM for llvmpipe,
+which the demo never uses: its GL goes through virgl. Loading the real
+library still made every visitor download about 25 MB of it (the dynamic
+loader touches a third of its 117 MB). `image/llvm-stub/llvm-stub.c` defines
+the 317 symbols libgallium imports: functions abort with their name, data is
+zero-filled, and `LLVMIsMultithreaded()` answers yes, for the static
+constructor in Mesa's gallivm that every process loading libgallium runs.
+`guest-build.sh` installs it and fails the build if `ldd -r` finds a symbol
+missing; after a Mesa or LLVM update, regenerate the stub with
+`image/llvm-stub/generate.sh <libgallium-*.so> <libLLVM.so.19.1>`.
+
+**The prefetch trace.** The kernel reads the disk one block at a time, so on
+a real network the boot waits for one round trip per block (about 600 of
+them). `web/img/mads-demo.trace.json` lists the blocks a session reads, in
+the order of first use; `chunked-disk.js` fetches them ahead, merged into
+runs, 8 requests at a time. It is tied to the image (by its SHA-256): record
+it again after every image build, or the page ignores it.
+
+Commit the new parts, manifest and trace as usual: `.gitattributes` sends
 `web/img/*.erofs.*` to LFS. Every image version stays in the repository's LFS
-storage (about 137 MB each).
+storage.
 
 ## Deployment
 
@@ -91,11 +118,11 @@ LFS.
 
 ## Notes
 
-- A first visit downloads about 95 MB: the kernel (12 MB) and the parts of
-  the image that are read (about 80 MB of 137 MB, much of it Mesa and the
-  LLVM library it links). Measured in headless Chromium: terminals running
-  1 s after the download, dashboard drawing after 8 s, at 9 to 11 fps with
-  software WebGL (SwiftShader); a real GPU does better.
+- A first visit reads about 37 MB of the 90 MB image, plus the kernel and the
+  page (about 5 MB more as GitHub Pages compresses them). Measured in
+  headless Chromium with 40 ms added to every response: the dashboard draws
+  after 11 s (33 s without the prefetch trace), at 9 to 12 fps with software
+  WebGL (SwiftShader); a real GPU does better.
 - The page runs the kernel on its own thread (GitHub Pages cannot send the
   cross-origin isolation headers needed for worker/SMP mode), on one CPU.
 - `mads-dashboard` asks for an OpenGL 3.0 context; the guest's GL goes through

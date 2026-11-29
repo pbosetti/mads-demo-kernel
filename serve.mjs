@@ -1,6 +1,7 @@
 // Static file server with HTTP Range support, for testing the demo locally
 // (unkernel reads the distro image with range requests).
 //   node serve.mjs [dir=web] [port=8080]
+// DELAY=40 adds 40 ms to every response (a network round trip, for testing).
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
@@ -13,7 +14,14 @@ const TYPES = {
   ".ini": "text/plain", ".sh": "text/plain", ".conf": "text/plain", ".md": "text/plain",
 };
 
+const DELAY = Number(process.env.DELAY ?? 0);
+
 createServer((req, res) => {
+  if (DELAY) setTimeout(() => serve(req, res), DELAY);
+  else serve(req, res);
+}).listen(port, () => console.log(`serving ${root} on http://localhost:${port}/`));
+
+function serve(req, res) {
   const url = new URL(req.url, "http://x");
   let path = normalize(join(root, decodeURIComponent(url.pathname)));
   if (!path.startsWith(root)) { res.writeHead(403).end(); return; }
@@ -45,4 +53,4 @@ createServer((req, res) => {
     createReadStream(path).pipe(res);
   }
   if (process.env.LOG) console.log(req.method, url.pathname, req.headers.range ?? "");
-}).listen(port, () => console.log(`serving ${root} on http://localhost:${port}/`));
+}

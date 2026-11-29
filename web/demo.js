@@ -10,7 +10,6 @@ const params = new URLSearchParams(location.search);
 // img/mads-demo.json: the image split in parts (see chunked-disk.js);
 // a plain .erofs URL is read directly.
 const IMAGE = params.get("image") ?? "img/mads-demo.json";
-const GL = params.get("gl") === "0" ? "llvmpipe" : "virgl";
 const SCREEN = { width: 1280, height: 720 };
 
 const AGENTS = [
@@ -177,6 +176,11 @@ async function main() {
       ". Try Chrome or Edge 137+, Firefox 153+ or Safari 27+.");
     return;
   }
+  if (!document.createElement("canvas").getContext("webgl2")) {
+    fail("This browser has no WebGL2, which the dashboard's OpenGL goes through. " +
+      "Check that hardware acceleration is on in the browser settings.");
+    return;
+  }
   status("Downloading the Linux kernel…");
   const files = {
     "mads.ini": await text("demo/mads.ini"),
@@ -186,9 +190,22 @@ async function main() {
   };
   let fetched = 0;
   window.imageBytesFetched = () => fetched;
+  // The blocks a demo session reads, recorded by tools/record-trace.cjs: the
+  // disk fetches them ahead, in parallel (?prefetch=0 turns that off).
+  let trace = null;
+  if (IMAGE.endsWith(".json") && params.get("prefetch") !== "0") {
+    const r = await fetch(IMAGE.replace(/\.json$/, ".trace.json")).catch(() => null);
+    if (r?.ok) trace = await r.json();
+  }
   const distro = IMAGE.endsWith(".json")
-    ? await openChunkedDisk(IMAGE, { onFetch: (n) => { fetched += n; } })
+    ? await openChunkedDisk(IMAGE, {
+        onFetch: (n) => { fetched += n; },
+        trace,
+        ...(params.get("block") ? { blockSize: Number(params.get("block")) } : {}),
+      })
     : new URL(IMAGE, location.href).href;
+  window.diskStats = () => distro.stats?.();
+  window.diskTrace = () => distro.trace?.();
   const t0 = performance.now();
   const vm = await createKernel({
     distro,
@@ -197,7 +214,7 @@ async function main() {
     disks: params.get("data") ? [{ kind: "http", url: new URL(params.get("data"), location.href).href }] : undefined,
     memoryMiB: 512,
     display: SCREEN,
-    gl: GL === "virgl",
+    gl: true,
     mounts: { "/opt/mads-demo": { fs: files, readOnly: true } },
     onProgress: (p) => {
       if (p.stage === "download" && p.total) status(`Downloading the Linux kernel… ${Math.round(100 * p.loaded / p.total)}%`);
@@ -222,7 +239,7 @@ async function main() {
   await attachShell(vm, "broker", AGENTS[0].cmd);
   overlay.textContent = "Starting the X server and mads-dashboard…";
   const dash = await vm.spawn("bash", ["/opt/mads-demo/start-dashboard.sh"], {
-    pty: false, cwd: "/home/user", env: { MADS_GL: GL },
+    pty: false, cwd: "/home/user",
   });
   (async () => {
     const dec = new TextDecoder();
@@ -235,7 +252,7 @@ async function main() {
   status("Starting the agents…");
   await attachShell(vm, "source", AGENTS[1].cmd);
   await attachShell(vm, "filter", AGENTS[2].cmd);
-  status(`Running: broker, source, filter and dashboard (GL: ${GL})`, "ok");
+  status("Running: broker, source, filter and dashboard", "ok");
 }
 
 main().catch((e) => fail("The demo stopped: " + (e?.message ?? e), e));

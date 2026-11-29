@@ -16,15 +16,11 @@ xsetroot -solid '#15181d'
 # the broker serves the settings: wait until it listens
 for i in $(seq 600); do ss -ltn 2>/dev/null | grep -q ':9092 ' && break; sleep 0.2; done
 
-if [ "${MADS_GL:-virgl}" = "virgl" ]; then
-  # GL through the page's WebGL2 (virglrenderer); the driver reports GL 2.1,
-  # the dashboard asks for 3.0: what ImGui and ImPlot use is within GLES 3.0
-  export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=virpipe
-  export MESA_GL_VERSION_OVERRIDE=3.0 MESA_GLSL_VERSION_OVERRIDE=130
-else
-  export LIBGL_ALWAYS_SOFTWARE=1      # llvmpipe: CPU only, slow
-fi
-echo "GL: ${MADS_GL:-virgl}"
+# GL through the page's WebGL2 (virglrenderer); the driver reports GL 2.1,
+# the dashboard asks for 3.0: what ImGui and ImPlot use is within GLES 3.0.
+# (The image has no llvmpipe: its libLLVM is a stub, see image/llvm-stub.)
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=virpipe
+export MESA_GL_VERSION_OVERRIDE=3.0 MESA_GLSL_VERSION_OVERRIDE=130
 mads-dashboard --verbose --stats --layout $D/layout.json -s tcp://localhost:9092 > /tmp/dashboard.log 2>&1 &
 DASH=$!
 for i in $(seq 300); do
