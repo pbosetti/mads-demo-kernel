@@ -57,11 +57,10 @@
     display: grid; gap: 12px; padding-bottom: 16px;
     grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
     grid-template-areas: "terms dash";
-    height: max(600px, calc(100vh - 200px));
+    align-items: start;
   }
-  .terms { grid-area: terms; display: grid; gap: 12px; grid-template-rows: repeat(3, minmax(0, 1fr)); min-height: 0; }
-  .terms .panel { min-height: 0; }
-  .dash { grid-area: dash; min-height: 0; }
+  .terms { grid-area: terms; display: grid; gap: 12px; }
+  .dash { grid-area: dash; }
   .panel {
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
     display: flex; flex-direction: column; min-width: 0; overflow: hidden;
@@ -71,8 +70,11 @@
     border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: baseline;
   }
   .panel > h2 small { font-weight: 400; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .term { flex: 1; min-height: 0; background: var(--term-bg); padding: 6px; overflow: hidden; }
-  .screen { position: relative; background: #15181d; flex: 1; min-height: 0; }
+  /* demo.js sets the height: a whole number of lines plus the padding, which
+     sits on .xterm (the fit addon subtracts it there, not on .term) */
+  .term { flex: none; background: var(--term-bg); overflow: hidden; }
+  .term .xterm { padding: 6px; }
+  .screen { position: relative; background: #15181d; aspect-ratio: 16 / 9; }
   .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; outline: none; cursor: none; }
   .screen canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
   #overlay {
@@ -84,10 +86,7 @@
   footer { color: var(--muted); font-size: .82rem; padding-bottom: 24px; }
   footer a, header a { color: var(--accent); }
   @media (max-width: 980px) {
-    main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dash" "terms"; height: auto; }
-    .terms { grid-template-rows: none; }
-    .term { height: 240px; flex: none; }
-    .screen { flex: none; aspect-ratio: 16 / 9; }
+    main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dash" "terms"; }
   }
 </style>
 </head>

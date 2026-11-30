@@ -33,23 +33,44 @@ function fail(msg, err) {
 
 // ---- terminals --------------------------------------------------------------
 const TERM_THEME = { background: "#15181d", foreground: "#d6dae0", cursor: "#d6dae0" };
+const TERM_ROWS = 19; // lines per terminal; the box is sized so all are whole
 const terms = new Map();
+
+function cellHeight(term) {
+  const h = term._core?._renderService?.dimensions?.css?.cell?.height; // xterm 5 internals
+  if (h) return h;
+  const row = term.element?.querySelector(".xterm-rows > div");
+  return row ? row.getBoundingClientRect().height : Math.ceil(term.options.fontSize * 1.2);
+}
+
+// Height: exactly TERM_ROWS lines plus the padding; width: as many columns as fit.
+function sizeTerm(t) {
+  const el = t.term.element, st = getComputedStyle(el);
+  const pad = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom);
+  el.parentElement.style.height = `${cellHeight(t.term) * TERM_ROWS + pad}px`;
+  const cols = t.fit.proposeDimensions()?.cols ?? t.term.cols;
+  if (cols !== t.term.cols || t.term.rows !== TERM_ROWS) t.term.resize(cols, TERM_ROWS);
+}
+
 for (const a of AGENTS) {
   document.getElementById(`cmd-${a.id}`).textContent = a.cmd;
   const term = new Terminal({
     fontFamily: 'ui-monospace, Menlo, "DejaVu Sans Mono", monospace',
-    fontSize: 12, theme: TERM_THEME, convertEol: false, scrollback: 2000,
+    fontSize: 12, theme: TERM_THEME, convertEol: false, scrollback: 2000, rows: TERM_ROWS,
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById(`term-${a.id}`));
-  fit.fit();
-  terms.set(a.id, { term, fit, pty: null });
+  const t = { term, fit, pty: null };
+  sizeTerm(t);
+  terms.set(a.id, t);
 }
+// the monospace font may arrive after the first measurement
+document.fonts?.ready.then(() => { for (const t of terms.values()) sizeTerm(t); });
 
 async function attachShell(vm, id, cmd) {
   const t = terms.get(id);
-  t.fit.fit();
+  sizeTerm(t);
   const pty = await vm.spawn("bash", ["-l"], {
     cols: t.term.cols, rows: t.term.rows, cwd: "/home/user",
     env: { TERM: "xterm-256color" },
@@ -69,7 +90,7 @@ async function attachShell(vm, id, cmd) {
   await pty.write(cmd + "\n");
   return pty;
 }
-addEventListener("resize", () => { for (const t of terms.values()) t.fit.fit(); });
+addEventListener("resize", () => { for (const t of terms.values()) sizeTerm(t); });
 
 // ---- display and input -------------------------------------------------------
 const canvas = document.getElementById("screen");
