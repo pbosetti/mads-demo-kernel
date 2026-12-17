@@ -2,7 +2,14 @@
   "format": 1,
   "window": 20,
   "buffer": 120,
-  "scripts": [],
+  "scripts": [
+    {
+      "script": "butter_drift",
+      "input": "/signals/signals/temperature",
+      "output": "~butter_drift:signals.signals.temperature",
+      "enabled": true
+    }
+  ],
   "views": [
     {
       "id": 1,
@@ -13,7 +20,8 @@
       },
       "sources": [
         "/lowpass/raw/temperature",
-        "/lowpass/filtered/temperature"
+        "/lowpass/filtered/temperature",
+        "/~butter_drift:signals.signals.temperature/lp"
       ],
       "type": "Time series"
     },
