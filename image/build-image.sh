@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 work=${WORK:-$root/build/image}
 UNKERNEL_CMD=${UNKERNEL_CMD:-npx -y unkernel@0.2.0-261128-df6d726}
-MADS_VERSION=${MADS_VERSION:-v3.0.0}
+MADS_VERSION=${MADS_VERSION:-v3.1.0}
 
 mkdir -p "$work"
 cp "$1" "$work/signals.plugin"
@@ -18,9 +18,11 @@ cp "$here/guest-build.sh" "$work/"
 aarch64-linux-gnu-gcc -O1 -march=armv8-a -shared -fPIC -Wl,-soname,libLLVM.so.19.1 \
   -Wl,--version-script="$here/llvm-stub/llvm-stub.map" \
   -o "$work/libLLVM.so.19.1" "$here/llvm-stub/llvm-stub.c"
-deb="$work/mads-gui.deb"
+# cached under its versioned name, so a version change downloads the new one
+deb="$work/Mads-$MADS_VERSION-Linux-aarch64.deb"
 [ -f "$deb" ] || curl -fL -o "$deb" \
   "https://github.com/pbosetti/MADS/releases/download/$MADS_VERSION/Mads-$MADS_VERSION-Linux-aarch64.deb"
+cp "$deb" "$work/mads-gui.deb"
 rm -f "$work/mads-demo.erofs" "$work/data.img"
 
 # 4 CPUs: mkfs.erofs compresses with one worker per CPU

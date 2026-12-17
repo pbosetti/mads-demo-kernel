@@ -5,6 +5,7 @@ import {
   createKernel, checkSupport, DOM_CODE_TO_LINUX, BTN_LEFT, BTN_RIGHT, BTN_MIDDLE,
 } from "./vendor/unkernel/web.mjs";
 import { openChunkedDisk } from "./chunked-disk.js";
+import { startScriptsPanel } from "./scripts-panel.js";
 
 const params = new URLSearchParams(location.search);
 // img/mads-demo.json: the image split in parts (see chunked-disk.js);
@@ -208,6 +209,11 @@ async function main() {
     "layout.json": await text("demo/layout.json"),
     "xorg.conf": await text("demo/xorg.conf"),
     "start-dashboard.sh": await text("demo/start-dashboard.sh"),
+    // the siglua examples (tools/fetch-siglua-examples.sh); start-dashboard.sh
+    // copies them into a script folder of the user's own
+    siglua: Object.fromEntries(await Promise.all(
+      JSON.parse(await text("demo/siglua/index.json")).files
+        .map(async (f) => [f, await text(`demo/siglua/${f}`)]))),
   };
   let fetched = 0;
   window.imageBytesFetched = () => fetched;
@@ -274,6 +280,7 @@ async function main() {
   await attachShell(vm, "source", AGENTS[1].cmd);
   await attachShell(vm, "filter", AGENTS[2].cmd);
   status("Running: broker, source, filter and dashboard", "ok");
+  window.scripts = await startScriptsPanel(vm);
 }
 
 main().catch((e) => fail("The demo stopped: " + (e?.message ?? e), e));

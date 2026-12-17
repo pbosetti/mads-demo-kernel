@@ -16,6 +16,18 @@ xsetroot -solid '#15181d'
 # the broker serves the settings: wait until it listens
 for i in $(seq 600); do ss -ltn 2>/dev/null | grep -q ':9092 ' && break; sleep 0.2; done
 
+# Script folders: the installed examples ($(mads -p)/share/mads-dashboard/
+# scripts, root's, always listed first) plus the siglua examples, copied into
+# a folder of the user's own so that they can be edited without sudo. install
+# sets the mode: a cp would keep the read-only mode of the page's mount.
+EX=${HOME:-/home/user}/siglua-examples
+if [ ! -d "$EX" ]; then
+  mkdir -p "$EX"
+  for f in $D/siglua/*.lua; do install -m 644 "$f" "$EX/"; done
+fi
+mkdir -p "${HOME:-/home/user}/.config/mads-dashboard"
+printf '["%s"]\n' "$EX" > "${HOME:-/home/user}/.config/mads-dashboard/script_folders.json"
+
 # GL through the page's WebGL2 (virglrenderer); the driver reports GL 2.1,
 # the dashboard asks for 3.0: what ImGui and ImPlot use is within GLES 3.0.
 # (The image has no llvmpipe: its libLLVM is a stub, see image/llvm-stub.)

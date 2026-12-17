@@ -2,7 +2,7 @@
 # Runs INSIDE the unkernel Debian guest (see build-image.sh): installs MADS,
 # Xorg and Mesa on top of unkernel's Debian 13, then writes the whole root as
 # a zstd erofs image to /mnt/w/mads-demo.erofs.
-# Expects in /mnt/w: mads-gui.deb (Mads-v3.0.0-Linux-aarch64.deb),
+# Expects in /mnt/w: mads-gui.deb (Mads-<version>-Linux-aarch64.deb),
 # signals.plugin, lowpass.plugin and libLLVM.so.19.1 (the stub, see
 # llvm-stub/), all aarch64.
 set -ex

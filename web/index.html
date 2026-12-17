@@ -6,6 +6,7 @@
 <title>MADS Live Demo</title>
 <meta name="description" content="A MADS network (broker, signal source, low-pass filter and dashboard) running in your browser on a Linux kernel compiled to WebAssembly.">
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
+<link rel="stylesheet" href="vendor/codemirror/codemirror.css">
 <style>
   :root {
     --bg: #f4f5f7;
@@ -60,7 +61,7 @@
     align-items: start;
   }
   .terms { grid-area: terms; display: grid; gap: 12px; }
-  .dash { grid-area: dash; }
+  .right { grid-area: dash; display: grid; gap: 12px; min-width: 0; }
   .panel {
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
     display: flex; flex-direction: column; min-width: 0; overflow: hidden;
@@ -83,10 +84,59 @@
   }
   #overlay[hidden] { display: none; }
   .hint { margin: 0; padding: 7px 12px; color: var(--muted); font-size: .82rem; border-top: 1px solid var(--border); }
+  /* Lua scripts panel */
+  .scripts-body { display: grid; grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr); min-height: 0; }
+  /* as tall as the editor: contain: size keeps the list from sizing the row */
+  #script-list { border-right: 1px solid var(--border); overflow: auto; contain: size; padding: 4px 0; }
+  .script-folder h3 { margin: 8px 12px 0; font-size: .8rem; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+  .folder-path { margin: 2px 12px 4px; font: .7rem/1.3 ui-monospace, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  .script-folder ul { list-style: none; margin: 0; padding: 0; }
+  .script-folder .file {
+    width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 3px 12px;
+    border: 0; background: none; color: var(--text); font: .8rem/1.4 ui-monospace, Menlo, monospace; text-align: left; cursor: pointer;
+  }
+  .script-folder .file:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .script-folder .file.current { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .script-folder .file .attrs { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+  button.link { border: 0; background: none; color: var(--accent); font: inherit; font-size: .75rem; font-weight: 500; cursor: pointer; padding: 0; }
+  button.link:disabled { color: var(--muted); cursor: default; }
+  .editor-pane { display: flex; flex-direction: column; min-width: 0; }
+  .editor-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+  #script-path { font: .78rem ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  #script-attrs { font-size: .75rem; color: var(--muted); }
+  #script-attrs[data-ro="1"] { color: var(--warn); }
+  .editor-bar .buttons { margin-left: auto; display: flex; gap: 6px; }
+  .editor-bar button {
+    font: inherit; font-size: .78rem; padding: 3px 10px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  }
+  .editor-bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .editor-bar button:disabled { opacity: .45; cursor: default; }
+  #script-editor .CodeMirror { height: 22rem; font: 12.5px/1.45 ui-monospace, Menlo, "DejaVu Sans Mono", monospace; }
+  #script-status { margin: 0; padding: 6px 12px; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--border); min-height: 2.1em; }
+  #script-status[data-state="ok"] { color: var(--ok); }
+  #script-status[data-state="err"] { color: var(--err); }
+  .scripts:not(.ready) .scripts-body { opacity: .5; pointer-events: none; }
+  /* CodeMirror, dark like the terminals */
+  .cm-s-mads.CodeMirror { background: var(--term-bg); color: #d6dae0; }
+  .cm-s-mads .CodeMirror-gutters { background: #1b1f26; border-right: 1px solid #2a2f38; }
+  .cm-s-mads .CodeMirror-linenumber { color: #6b7380; }
+  .cm-s-mads .CodeMirror-cursor { border-left-color: #d6dae0; }
+  .cm-s-mads .CodeMirror-selected, .cm-s-mads.CodeMirror-focused .CodeMirror-selected { background: #2f3b52; }
+  .cm-s-mads .cm-keyword { color: #c792ea; }
+  .cm-s-mads .cm-builtin { color: #82aaff; }
+  .cm-s-mads .cm-string { color: #c3e88d; }
+  .cm-s-mads .cm-number { color: #f78c6c; }
+  .cm-s-mads .cm-comment { color: #7f8794; font-style: italic; }
+  .cm-s-mads .cm-variable-2, .cm-s-mads .cm-variable-3 { color: #ffcb6b; }
+  .cm-s-mads .CodeMirror-matchingbracket { color: #fff !important; text-decoration: underline; }
   footer { color: var(--muted); font-size: .82rem; padding-bottom: 24px; }
   footer a, header a { color: var(--accent); }
   @media (max-width: 980px) {
     main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "dash" "terms"; }
+    .scripts-body { grid-template-columns: minmax(0, 1fr); }
+    #script-list { border-right: 0; border-bottom: 1px solid var(--border); contain: none; max-height: 14rem; }
+    .editor-bar .buttons { margin-left: 0; }
   }
 </style>
 </head>
@@ -103,21 +153,48 @@
     <div class="panel"><h2>Source <small id="cmd-source"></small></h2><div class="term" id="term-source"></div></div>
     <div class="panel"><h2>Filter <small id="cmd-filter"></small></h2><div class="term" id="term-filter"></div></div>
   </section>
-  <section class="dash panel" aria-label="MADS dashboard">
-    <h2>Dashboard <small>mads-dashboard on X11, inside the VM</small></h2>
-    <div class="screen">
-      <canvas id="screen" width="1280" height="720" tabindex="0" aria-label="MADS dashboard display"></canvas>
-      <div id="overlay">Booting Linux…</div>
-    </div>
-    <p class="hint">Click the dashboard to interact with it. The terminals are live shells: press Ctrl-C in one to stop an agent, then ↑ and Enter to start it again.</p>
-  </section>
+  <div class="right">
+    <section class="dash panel" aria-label="MADS dashboard">
+      <h2>Dashboard <small>mads-dashboard on X11, inside the VM</small></h2>
+      <div class="screen">
+        <canvas id="screen" width="1280" height="720" tabindex="0" aria-label="MADS dashboard display"></canvas>
+        <div id="overlay">Booting Linux…</div>
+      </div>
+      <p class="hint">Click the dashboard to interact with it. The terminals are live shells: press Ctrl-C in one to stop an agent, then ↑ and Enter to start it again.</p>
+    </section>
+    <section class="scripts panel" id="scripts" aria-label="Dashboard Lua scripts">
+      <h2>Lua scripts <small>the dashboard reloads a script about a second after it is saved</small></h2>
+      <div class="scripts-body">
+        <nav id="script-list" aria-label="Script folders"></nav>
+        <div class="editor-pane">
+          <div class="editor-bar">
+            <span id="script-path">No script open</span>
+            <span id="script-attrs"></span>
+            <span class="buttons">
+              <button id="script-refresh" title="Read the folders again">Refresh</button>
+              <button id="script-download" disabled title="Save a copy on this computer">Download</button>
+              <button id="script-revert" disabled>Revert</button>
+              <button id="script-save" class="primary" disabled title="Ctrl-S / ⌘S">Save</button>
+            </span>
+          </div>
+          <div id="script-editor"></div>
+          <p id="script-status">Run a script from the dashboard: right-click a field in Sources, then Run script. Changes live in this tab only: reloading the page restores the originals.</p>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
 <footer>
   Everything runs in your browser: <a href="https://github.com/pithings/unkernel">unkernel</a> (Linux 7 compiled to WebAssembly, GPL-2.0 / MIT) boots Debian 13 for arm64,
-  with the stock <a href="https://mads-net.github.io">MADS</a> v3.0.0 packages. Needs a browser with JSPI: Chrome or Edge 137+, Firefox 153+, Safari 27+.
+  with the stock <a href="https://mads-net.github.io">MADS</a> v3.1.0 packages. The siglua examples come from <a href="https://github.com/pbosetti/siglua">siglua</a> (Apache-2.0).
+  Needs a browser with JSPI: Chrome or Edge 137+, Firefox 153+, Safari 27+.
 </footer>
 <script src="vendor/xterm/xterm.js"></script>
 <script src="vendor/xterm/addon-fit.js"></script>
+<script src="vendor/codemirror/codemirror.js"></script>
+<script src="vendor/codemirror/lua.js"></script>
+<script src="vendor/codemirror/matchbrackets.js"></script>
+<script src="vendor/codemirror/closebrackets.js"></script>
 <script type="module" src="demo.js"></script>
 </body>
 </html>

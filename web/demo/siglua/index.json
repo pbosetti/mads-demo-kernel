@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/pbosetti/siglua/tree/7408556fd18da74d18edd6c33e84b608ee54f387/examples",
+  "files": [
+    "butter_drift.lua",
+    "events.lua",
+    "vibration.lua",
+    "waterfall.lua"
+  ]
+}

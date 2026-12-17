@@ -2,9 +2,10 @@
 
 A MADS v3 network that runs entirely in the browser: a broker, a
 `signals.plugin` source, a custom `lowpass.plugin` filter (one terminal each)
-and `mads-dashboard` (X11, on the guest framebuffer). The Linux kernel is
+and `mads-dashboard` (X11, on the guest framebuffer), with an editor for the
+dashboard's Lua scripts below it. The Linux kernel is
 [unkernel](https://github.com/pithings/unkernel) (Linux compiled to
-WebAssembly); the userland is Debian 13 arm64 with the stock MADS v3.0.0
+WebAssembly); the userland is Debian 13 arm64 with the stock MADS v3.1.0
 `.deb`. Nothing is installed and no server is needed: the page is static.
 
 ## Layout
@@ -12,28 +13,57 @@ WebAssembly); the userland is Debian 13 arm64 with the stock MADS v3.0.0
 ```
 web/                     the static site (publish this folder)
   index.html, demo.js    page and boot logic
+  scripts-panel.js       the Lua scripts panel (see below)
   chunked-disk.js        read-only disk over an image split in parts
   demo/                  files mounted at /opt/mads-demo in the guest
     mads.ini             broker, [signals] and [lowpass] settings
     layout.json          dashboard layout (two time series, raw vs filtered)
     xorg.conf            Xorg on /dev/fb0 with the unkernel keyboard/tablet
     start-dashboard.sh   starts Xorg, then mads-dashboard, sized to the screen
+    siglua/              siglua's example scripts (tools/fetch-siglua-examples.sh)
   img/                   the root image in 45 MB parts (Git LFS), manifest, prefetch trace
   vendor/unkernel/       unkernel web SDK (npm `unkernel`, MIT + GPL-2.0)
   vendor/xterm/          xterm.js 5.5 + fit addon (MIT)
+  vendor/codemirror/     CodeMirror 5.65 with its Lua mode (MIT)
 plugins/lowpass/         the demo filter plugin (C++, MADS plugin API P9)
 plugins/build-plugins.sh cross-compiles signals.plugin and lowpass.plugin (aarch64)
 image/                   image build: build-image.sh (host) + guest-build.sh (guest)
 image/llvm-stub/         the stand-in for libLLVM (see below) and its generator
-tools/                   record-trace.cjs (prefetch trace), check-page.cjs (headless check)
+tools/                   record-trace.cjs (prefetch trace), check-page.cjs (headless check),
+                         fetch-siglua-examples.sh
 .github/workflows/       pages.yml: publishes web/ to GitHub Pages
 serve.mjs                local static server with HTTP Range support
 split-image.mjs          splits the image under GitHub's 100 MB file limit
 ```
 
 The files under `web/demo/` are mounted into the guest by the page, so the
-settings, the layout and the start script can change without rebuilding the
-image.
+settings, the layout, the start script and the siglua examples can change
+without rebuilding the image.
+
+## The Lua scripts panel
+
+mads-dashboard 3.1 runs Lua scripts on received fields (see the
+[dashboard guide](https://mads-net.github.io/guides/dashboard.html)), and
+reloads a script about a second after its file changes. The panel below the
+dashboard edits the scripts of its two folders:
+
+- **Installed examples**, `/usr/local/share/mads-dashboard/scripts`: put
+  there by the MADS package, owned by root (files 0644, folder 0755), while
+  the dashboard and the shells run as `user`. The panel saves them through
+  `sudo`, overwriting each file in place (`sudo sh -c 'cat > file'`), so the
+  owner and the mode stay root's 0644; it shows both next to each file and
+  checks them again after every save. A new script there is made by root,
+  0644, like the installed ones.
+- **siglua examples**, `/home/user/siglua-examples`: the example scripts of
+  [siglua](https://github.com/pbosetti/siglua) (the `sig` library built into
+  the dashboard), copied there by `start-dashboard.sh` with mode 0644 and
+  listed in the dashboard's `~/.config/mads-dashboard/script_folders.json`.
+  They are the user's own, so the panel saves them without sudo.
+
+Edits live in the tab's memory (the root's changes are an overlay in RAM):
+reloading the page restores the originals. **Download** saves a copy of the
+open script on the visitor's computer. `tools/fetch-siglua-examples.sh`
+refreshes the siglua examples from their repository.
 
 ## Run locally
 
@@ -56,7 +86,8 @@ manifest or plain `.erofs`), `?prefetch=0` turns off the prefetch trace,
 
 The image is Debian 13 (unkernel's `debian` distro) plus:
 
-- `Mads-v3.0.0-Linux-aarch64.deb` (GUI build, includes mads-dashboard)
+- `Mads-v3.1.0-Linux-aarch64.deb` (GUI build, includes mads-dashboard;
+  `MADS_VERSION=v3.x.y image/build-image.sh ...` builds another release)
 - `xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-input-libinput
   xinit x11-xserver-utils libgl1 libglx-mesa0 libgl1-mesa-dri mesa-utils
   fonts-dejavu-core xterm xdotool` (`--no-install-recommends`)
