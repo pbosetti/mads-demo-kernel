@@ -26,8 +26,21 @@ setsid -f mads-dashboard --verbose --stats --layout "$LAYOUT" -s tcp://localhost
   > /tmp/dashboard.log 2>&1 < /dev/null
 
 for i in $(seq 300); do
-  WIN=$(xdotool search --name 'MADS Dashboard' 2> /dev/null | head -1)
+  WIN=$(xdotool search --onlyvisible --name 'MADS Dashboard' 2> /dev/null | head -1)
   [ -n "$WIN" ] && break; sleep 0.2
 done
-[ -n "$WIN" ] && xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 1280 720
-echo "dashboard window: ${WIN:-not found} ($LAYOUT)"
+# A loaded guest can be slow to set the window up, and a resize sent too
+# early is undone when the dashboard applies its own 1600x1000: resize until
+# 1280x720 holds on two checks in a row.
+size() { xdotool getwindowgeometry "$WIN" 2> /dev/null | awk '/Geometry/{print $2}'; }
+held=0
+for i in $(seq 40); do
+  [ -n "$WIN" ] || break
+  if [ "$(size)" = "1280x720" ]; then
+    held=$((held + 1)); [ $held -ge 2 ] && break
+  else
+    held=0; xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 1280 720
+  fi
+  sleep 0.5
+done
+echo "dashboard window: ${WIN:-not found} $(size) ($LAYOUT)"
