@@ -16,11 +16,14 @@ web/                     the static site (publish this folder)
   scripts-panel.js       the Lua scripts panel (see below)
   chunked-disk.js        read-only disk over an image split in parts
   demo/                  files mounted at /opt/mads-demo in the guest
-    mads.ini             broker, [signals] and [lowpass] settings
+    mads.ini             broker, [signals], [lowpass] and the [sig_*] signal sets
     layout.json          dashboard layout (two time series, raw vs filtered)
+    layouts/             one dashboard layout per signal set (tools/make-layouts.mjs)
     xorg.conf            Xorg on /dev/fb0 with the unkernel keyboard/tablet
-    start-dashboard.sh   starts Xorg, then mads-dashboard, sized to the screen
+    start-dashboard.sh   starts Xorg, the script folders, then run-dashboard.sh
+    run-dashboard.sh     (re)starts mads-dashboard with a layout, sized to the screen
     siglua/              siglua's example scripts (tools/fetch-siglua-examples.sh)
+    siglua-demos/        the scripts of the signal sets
   img/                   the root image in 45 MB parts (Git LFS), manifest, prefetch trace
   vendor/unkernel/       unkernel web SDK (npm `unkernel`, MIT + GPL-2.0)
   vendor/xterm/          xterm.js 5.5 + fit addon (MIT)
@@ -30,7 +33,7 @@ plugins/build-plugins.sh cross-compiles signals.plugin and lowpass.plugin (aarch
 image/                   image build: build-image.sh (host) + guest-build.sh (guest)
 image/llvm-stub/         the stand-in for libLLVM (see below) and its generator
 tools/                   record-trace.cjs (prefetch trace), check-page.cjs (headless check),
-                         fetch-siglua-examples.sh
+                         fetch-siglua-examples.sh, make-layouts.mjs
 .github/workflows/       pages.yml: publishes web/ to GitHub Pages
 serve.mjs                local static server with HTTP Range support
 split-image.mjs          splits the image under GitHub's 100 MB file limit
@@ -40,12 +43,40 @@ The files under `web/demo/` are mounted into the guest by the page, so the
 settings, the layout, the start script and the siglua examples can change
 without rebuilding the image.
 
+## Signal sets
+
+The fourth terminal, **Signal set**, demonstrates the siglua functions built
+into the dashboard, one group at a time. Picking a set in its drop-down
+stops the set's agent (Ctrl-C), starts `mads source signals.plugin -n
+sig_<set>` there (the agent name picks the `[sig_<set>]` section of
+`mads.ini`), restarts the dashboard with `layouts/<set>.json` (views and
+script runs), subscribed to the set's topic only, and opens the set's main
+script in the scripts panel. The restart takes 5 to 10 s.
+
+| Set | Signals (topic) | Scripts (siglua functions) |
+|---|---|---|
+| Statistics | `stats`: a level with steps and a random walk; two correlated channels | `stats_smooth` (stats, ewma, mstats), `stats_change` (drift, cusum), `stats_corr` (cov) |
+| Filters | `filters`: a sine with a 10 Hz hum; a sine with spikes; a triangle | `filt_hum` (notch, butter, fir, lowpass), `filt_spikes` (median, hampel, savgol), `filt_calculus` (deriv, integ, highpass, savgol derivative) |
+| Spectral & correlation | `spectral`: two tones; tones taking turns; an AR(2) | `spec_tones` (amp, peakfreq, goertzel, welch), siglua's `waterfall` (stft), `spec_arma` (autocorr: ACF, PACF) |
+| Events & time | `events`: a noisy sine; a pulse train; a 3-D vector | siglua's `events` (zerocross, peaks, schmitt), `ev_timing` (rate, resample), `ev_pulses` (schmitt edges, duty), `ev_vectors` (norm, dot, cross) |
+| Three-phase | `grid`: a 2 Hz grid, va vb vc with a 5th harmonic and a sag of b, ia ib ic lagging | `grid_frames` (pll, clarke, park), `grid_power` (pq), `grid_meter` (grid: RMS, THD, power factor, sag events) |
+
+All sets run at 50 Hz with `track_period = false`, so their generators step
+exactly 1/50 s per sample and the scripts can assume `fs = 50`; frequencies
+stay below 25 Hz (hence a 2 Hz grid, which `pll` and `grid` accept at 25
+samples per cycle). The linear-algebra group of siglua (kalman, rls, lms,
+polyfit, ...) is newer than the siglua inside the MADS v3.1.0 dashboard, so
+it has no set yet. The views are generated: edit `tools/make-layouts.mjs` and
+run it. Its docking state extends the one captured from the dashboard
+(three views: one on top, two below).
+
 ## The Lua scripts panel
 
 mads-dashboard 3.1 runs Lua scripts on received fields (see the
 [dashboard guide](https://mads-net.github.io/guides/dashboard.html)), and
 reloads a script about a second after its file changes. The panel below the
-dashboard edits the scripts of its two folders:
+dashboard edits the scripts of its three folders (the third, `/home/user/siglua-demos`,
+holds the scripts of the signal sets, the user's own like the siglua examples):
 
 - **Installed examples**, `/usr/local/share/mads-dashboard/scripts`: put
   there by the MADS package, owned by root (files 0644, folder 0755), while

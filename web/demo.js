@@ -17,7 +17,29 @@ const AGENTS = [
   { id: "broker", cmd: "mads broker -s /opt/mads-demo/mads.ini" },
   { id: "source", cmd: "mads source signals.plugin -s tcp://localhost:9092" },
   { id: "filter", cmd: "mads filter lowpass.plugin -s tcp://localhost:9092" },
+  // the signal-set agent: started by the drop-down (see SETS), idle at first
+  { id: "sigset", cmd: "# pick a signal set above: its signals.plugin agent runs here" },
 ];
+
+// Signal sets: each is a [sig_<set>] section of mads.ini (one signals.plugin
+// agent, named after it), a dashboard layout (views and script runs) and the
+// demo scripts of one group of siglua functions (siglua-demos/).
+const DEMOS = "/home/user/siglua-demos";
+const SETS = {
+  "": { title: "temperature & pressure", layout: "/opt/mads-demo/layout.json",
+    info: "The default: the Source agent's temperature and pressure, the lowpass.plugin output and siglua's butter_drift. Pick a set to explore a group of siglua functions." },
+  stats: { title: "Statistics", section: "sig_stats", topic: "stats", open: "stats_smooth.lua",
+    info: "<code>sig.stats</code>, <code>ewma</code>, <code>mstats</code> follow a level with steps; <code>drift</code> and <code>cusum</code> tell when it changed; <code>cov</code> correlates two channels." },
+  filters: { title: "Filters", section: "sig_filters", topic: "filters", open: "filt_hum.lua",
+    info: "<code>notch</code>, <code>butter</code>, <code>fir</code>, <code>lowpass</code> against a 10 Hz hum; <code>median</code>, <code>hampel</code>, <code>savgol</code> against spikes; <code>deriv</code>, <code>integ</code>, <code>highpass</code> on a ramp." },
+  spectral: { title: "Spectral & correlation", section: "sig_spectral", topic: "spectral", open: "spec_tones.lua",
+    info: "<code>amp</code>, <code>peakfreq</code>, <code>goertzel</code>, <code>welch</code> on two tones; <code>stft</code> (siglua's waterfall) on tones taking turns; <code>autocorr</code> (ACF, PACF) on an AR(2) process." },
+  events: { title: "Events & time", section: "sig_events", topic: "events", open: "ev_pulses.lua",
+    info: "<code>zerocross</code>, <code>peaks</code>, <code>schmitt</code> (siglua's events) on a sine and a pulse train; <code>rate</code>, <code>resample</code> on the clock; <code>norm</code>, <code>dot</code>, <code>cross</code> on a 3-D vector." },
+  grid: { title: "Three-phase", section: "sig_grid", topic: "grid", open: "grid_meter.lua",
+    info: "A 2 Hz three-phase grid with a 5th harmonic and a sag: <code>pll</code>, <code>clarke</code>, <code>park</code> (the α–β circle), <code>pq</code> power, and <code>grid</code>, a power-quality meter." },
+};
+for (const k of Object.keys(SETS)) SETS[k].layout ??= `/opt/mads-demo/layouts/${k}.json`;
 
 const statusEl = document.getElementById("status");
 const overlay = document.getElementById("overlay");
@@ -166,6 +188,59 @@ function startInput(vm) {
   canvas.addEventListener("blur", () => ev.releaseAll());
 }
 
+// ---- signal sets ---------------------------------------------------------------
+// Picking a set stops the set's agent (Ctrl-C in its terminal), starts the new
+// one there, restarts the dashboard with the set's layout and opens the set's
+// main script in the scripts panel.
+function startSignalSets(vm) {
+  const select = document.getElementById("sigset");
+  const info = document.getElementById("sigset-info");
+  const cmdEl = document.getElementById("cmd-sigset");
+  const t = terms.get("sigset");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const agentRunning = async () =>
+    (await vm.exec("pgrep", ["-f", "signals.plugin -n sig_"]).catch(() => ({ exitCode: 1 }))).exitCode === 0;
+
+  async function stopAgent() {
+    for (let i = 0; i < 2 && await agentRunning(); i++) { // a second Ctrl-C forces it
+      await t.pty.write("\x03");
+      for (let k = 0; k < 40 && await agentRunning(); k++) await sleep(250);
+    }
+  }
+
+  async function switchTo(key) {
+    const set = SETS[key];
+    select.disabled = true;
+    info.innerHTML = set.info;
+    status(`Switching to ${set.title}: restarting the dashboard…`);
+    try {
+      await stopAgent();
+      if (set.section) {
+        const cmd = `mads source signals.plugin -n ${set.section} -s tcp://localhost:9092`;
+        cmdEl.textContent = cmd;
+        await t.pty.write(cmd + "\n");
+      } else cmdEl.textContent = "";
+      // a set's dashboard subscribes to the set's topic only (its section's pub_topic)
+      const topics = set.section ? [set.topic] : [];
+      const r = await vm.exec("bash", ["/opt/mads-demo/run-dashboard.sh", set.layout, ...topics], { timeout: 120000 });
+      if (r.exitCode !== 0) throw new Error(r.stderr || `run-dashboard.sh: exit ${r.exitCode}`);
+      if (set.open && window.scripts) {
+        await window.scripts.refresh();
+        await window.scripts.open(`${DEMOS}/${set.open}`);
+      }
+      status(`Running: broker, source, filter, dashboard${set.section ? ` and the ${set.title} set` : ""}`, "ok");
+    } catch (e) {
+      status(`Switching to ${set.title} failed: ${e.message}`, "err");
+    } finally {
+      select.disabled = false;
+    }
+  }
+
+  select.addEventListener("change", () => switchTo(select.value));
+  select.disabled = false;
+  window.switchSet = (key) => { select.value = key; return switchTo(key); }; // for tests
+}
+
 // ---- boot --------------------------------------------------------------------
 const consoleLines = []; // the guest console, kept for diagnostics (window.guestConsole())
 window.guestConsole = () => consoleLines.join("");
@@ -204,16 +279,22 @@ async function main() {
     return;
   }
   status("Downloading the Linux kernel…");
+  const folder = async (dir) => Object.fromEntries(await Promise.all(
+    JSON.parse(await text(`demo/${dir}/index.json`)).files
+      .map(async (f) => [f, await text(`demo/${dir}/${f}`)])));
   const files = {
     "mads.ini": await text("demo/mads.ini"),
     "layout.json": await text("demo/layout.json"),
     "xorg.conf": await text("demo/xorg.conf"),
     "start-dashboard.sh": await text("demo/start-dashboard.sh"),
-    // the siglua examples (tools/fetch-siglua-examples.sh); start-dashboard.sh
-    // copies them into a script folder of the user's own
-    siglua: Object.fromEntries(await Promise.all(
-      JSON.parse(await text("demo/siglua/index.json")).files
-        .map(async (f) => [f, await text(`demo/siglua/${f}`)]))),
+    "run-dashboard.sh": await text("demo/run-dashboard.sh"),
+    // the siglua examples (tools/fetch-siglua-examples.sh) and the demo
+    // scripts of the signal sets: start-dashboard.sh copies them into script
+    // folders of the user's own
+    siglua: await folder("siglua"),
+    "siglua-demos": await folder("siglua-demos"),
+    layouts: Object.fromEntries(await Promise.all(
+      Object.keys(SETS).filter(Boolean).map(async (k) => [`${k}.json`, await text(`demo/layouts/${k}.json`)]))),
   };
   let fetched = 0;
   window.imageBytesFetched = () => fetched;
@@ -280,7 +361,9 @@ async function main() {
   await attachShell(vm, "source", AGENTS[1].cmd);
   await attachShell(vm, "filter", AGENTS[2].cmd);
   status("Running: broker, source, filter and dashboard", "ok");
+  await attachShell(vm, "sigset", AGENTS[3].cmd);
   window.scripts = await startScriptsPanel(vm);
+  startSignalSets(vm);
 }
 
 main().catch((e) => fail("The demo stopped: " + (e?.message ?? e), e));

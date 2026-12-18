@@ -84,6 +84,13 @@
   }
   #overlay[hidden] { display: none; }
   .hint { margin: 0; padding: 7px 12px; color: var(--muted); font-size: .82rem; border-top: 1px solid var(--border); }
+  .sigset h2 { align-items: center; }
+  .sigset select {
+    font: inherit; font-size: .8rem; font-weight: 500; padding: 2px 6px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  }
+  .sigset select:disabled { opacity: .6; }
+  #sigset-info code { font-size: .78rem; }
   /* Lua scripts panel */
   .scripts-body { display: grid; grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr); min-height: 0; }
   /* as tall as the editor: contain: size keeps the list from sizing the row */
@@ -152,6 +159,21 @@
     <div class="panel"><h2>Broker <small id="cmd-broker"></small></h2><div class="term" id="term-broker"></div></div>
     <div class="panel"><h2>Source <small id="cmd-source"></small></h2><div class="term" id="term-source"></div></div>
     <div class="panel"><h2>Filter <small id="cmd-filter"></small></h2><div class="term" id="term-filter"></div></div>
+    <div class="panel sigset">
+      <h2>Signal set
+        <select id="sigset" disabled aria-label="Signal set">
+          <option value="">temperature &amp; pressure</option>
+          <option value="stats">Statistics</option>
+          <option value="filters">Filters</option>
+          <option value="spectral">Spectral &amp; correlation</option>
+          <option value="events">Events &amp; time</option>
+          <option value="grid">Three-phase</option>
+        </select>
+        <small id="cmd-sigset"></small>
+      </h2>
+      <div class="term" id="term-sigset"></div>
+      <p class="hint" id="sigset-info">Pick a set: its signals.plugin agent runs here, and the dashboard restarts with the scripts and views of that group of siglua functions.</p>
+    </div>
   </section>
   <div class="right">
     <section class="dash panel" aria-label="MADS dashboard">

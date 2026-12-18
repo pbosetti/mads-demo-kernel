@@ -1,0 +1,18 @@
+{
+  "files": [
+    "ev_pulses.lua",
+    "ev_timing.lua",
+    "ev_vectors.lua",
+    "filt_calculus.lua",
+    "filt_hum.lua",
+    "filt_spikes.lua",
+    "grid_frames.lua",
+    "grid_meter.lua",
+    "grid_power.lua",
+    "spec_arma.lua",
+    "spec_tones.lua",
+    "stats_change.lua",
+    "stats_corr.lua",
+    "stats_smooth.lua"
+  ]
+}

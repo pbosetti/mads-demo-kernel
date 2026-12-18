@@ -14,6 +14,8 @@ const FOLDERS = [
     note: "from the MADS package; root's files, saved with sudo" },
   { id: "siglua", title: "siglua examples", dir: "/home/user/siglua-examples",
     note: "from the siglua repository; the user's own files" },
+  { id: "demos", title: "Signal-set demos", dir: "/home/user/siglua-demos",
+    note: "the scripts of the signal sets (web/demo/siglua-demos); the user's own files" },
 ];
 
 const NEW_SCRIPT = (name) => `-- ${name}: a new dashboard script. Run it from the dashboard: right-click a
