@@ -7,13 +7,13 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 out=${OUT:-$root/build/plugins}
-SIGNALS_REV=${SIGNALS_REV:-2546af1f2274366353719e5682eed7190a0167b8}
+SIGNALS_REV=${SIGNALS_REV:-20022f4dab3d877fad237ac53d694c0569c318ae}  # SigGen 0.3.0: chirp
 mkdir -p "$out"
 
 if [ ! -d "$out/signals_plugin" ]; then
   git clone -q https://github.com/MADS-NET/signals_plugin "$out/signals_plugin"
 fi
-git -C "$out/signals_plugin" checkout -q "$SIGNALS_REV"
+git -C "$out/signals_plugin" fetch -q origin && git -C "$out/signals_plugin" checkout -q "$SIGNALS_REV"
 
 for p in "$out/signals_plugin:signals" "$here/lowpass:lowpass"; do
   src=${p%%:*}; name=${p##*:}

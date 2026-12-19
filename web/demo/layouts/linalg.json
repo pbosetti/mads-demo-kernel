@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "window": 20,
+  "buffer": 120,
+  "scripts": [
+    {
+      "script": "lin_kalman",
+      "input": "/linalg/pos",
+      "enabled": true,
+      "output": "~lin_kalman:linalg.pos"
+    },
+    {
+      "script": "lin_poly",
+      "input": "/linalg/pos",
+      "enabled": true,
+      "output": "~lin_poly:linalg.pos"
+    },
+    {
+      "script": "lin_rls",
+      "input": "/linalg/plant",
+      "enabled": true,
+      "output": "~lin_rls:linalg.plant"
+    },
+    {
+      "script": "lin_lms",
+      "input": "/linalg/anc",
+      "enabled": true,
+      "output": "~lin_lms:linalg.anc"
+    }
+  ],
+  "views": [
+    {
+      "type": "XY",
+      "id": 1,
+      "sources": [
+        "/linalg/pos",
+        "/~lin_kalman:linalg.pos/x",
+        "/~lin_kalman:linalg.pos/y",
+        "/~lin_poly:linalg.pos/px",
+        "/~lin_poly:linalg.pos/py"
+      ],
+      "options": {
+        "series": [
+          [
+            {
+              "key": "/linalg/pos",
+              "index": 0
+            },
+            {
+              "key": "/linalg/pos",
+              "index": 1
+            }
+          ],
+          [
+            {
+              "key": "/~lin_kalman:linalg.pos/x",
+              "index": -1
+            },
+            {
+              "key": "/~lin_kalman:linalg.pos/y",
+              "index": -1
+            }
+          ],
+          [
+            {
+              "key": "/~lin_poly:linalg.pos/px",
+              "index": -1
+            },
+            {
+              "key": "/~lin_poly:linalg.pos/py",
+              "index": -1
+            }
+          ]
+        ],
+        "fade": true,
+        "markers": false
+      }
+    },
+    {
+      "type": "Time series",
+      "id": 2,
+      "sources": [
+        "/~lin_rls:linalg.plant/a",
+        "/~lin_rls:linalg.plant/a_avg",
+        "/~lin_rls:linalg.plant/b",
+        "/~lin_rls:linalg.plant/a_ls"
+      ],
+      "options": {
+        "cursor": false,
+        "snap": false,
+        "markers": false
+      }
+    },
+    {
+      "type": "Time series",
+      "id": 3,
+      "sources": [
+        "/linalg/anc[0]",
+        "/~lin_lms:linalg.anc/cleaned"
+      ],
+      "options": {
+        "cursor": false,
+        "snap": false,
+        "markers": false
+      }
+    }
+  ],
+  "imgui_ini": "[Window][Sources]\nPos=0,21\nSize=281,567\nCollapsed=0\nDockId=0x00000003,0\n\n[Window][Scripts]\nPos=0,21\nSize=281,567\nCollapsed=0\nDockId=0x00000003,1\n\n[Window][Timeline]\nPos=0,590\nSize=1280,130\nCollapsed=0\nDockId=0x00000002,0\n\n[Window][Views]\nPos=283,21\nSize=997,284\nCollapsed=0\nDockId=0x00000005,0\n\n[Window][WindowOverViewport_11111111]\nPos=0,21\nSize=1280,699\nCollapsed=0\n\n[Window][view1]\nPos=283,21\nSize=997,284\nCollapsed=0\nDockId=0x00000005,1\n\n[Window][view2]\nPos=283,307\nSize=497,281\nCollapsed=0\nDockId=0x00000007,0\n\n[Window][view3]\nPos=782,307\nSize=498,281\nCollapsed=0\nDockId=0x00000008,0\n\n[Docking][Data]\nDockSpace       ID=0x08BD597D Window=0x1BBC0F80 Pos=0,21 Size=1280,699 Split=Y\n  DockNode      ID=0x00000001 Parent=0x08BD597D SizeRef=1280,588 Split=X\n    DockNode    ID=0x00000003 Parent=0x00000001 SizeRef=281,588 Selected=0x514630F6\n    DockNode    ID=0x00000004 Parent=0x00000001 SizeRef=997,588 Split=Y Selected=0x4CCC18C3\n      DockNode  ID=0x00000005 Parent=0x00000004 SizeRef=997,284 CentralNode=1 Selected=0xE1A88A8B\n      DockNode  ID=0x00000006 Parent=0x00000004 SizeRef=997,281 Split=X\n        DockNode ID=0x00000007 Parent=0x00000006 SizeRef=497,281 Selected=0xA99B3A7F\n        DockNode ID=0x00000008 Parent=0x00000006 SizeRef=498,281\n  DockNode      ID=0x00000002 Parent=0x08BD597D SizeRef=1280,130 Selected=0x4F89F0DC\n"
+}

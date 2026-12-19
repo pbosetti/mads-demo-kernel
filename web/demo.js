@@ -33,11 +33,16 @@ const SETS = {
   filters: { title: "Filters", section: "sig_filters", topic: "filters", open: "filt_hum.lua",
     info: "<code>notch</code>, <code>butter</code>, <code>fir</code>, <code>lowpass</code> against a 10 Hz hum; <code>median</code>, <code>hampel</code>, <code>savgol</code> against spikes; <code>deriv</code>, <code>integ</code>, <code>highpass</code> on a ramp." },
   spectral: { title: "Spectral & correlation", section: "sig_spectral", topic: "spectral", open: "spec_tones.lua",
-    info: "<code>amp</code>, <code>peakfreq</code>, <code>goertzel</code>, <code>welch</code> on two tones; <code>stft</code> (siglua's waterfall) on tones taking turns; <code>autocorr</code> (ACF, PACF) on an AR(2) process." },
+    info: "<code>amp</code>, <code>peakfreq</code>, <code>goertzel</code>, <code>welch</code> on two tones; <code>stft</code> (siglua's waterfall) on a chirp sweeping 1–20 Hz and back; <code>autocorr</code> (ACF, PACF) on an AR(2) process." },
   events: { title: "Events & time", section: "sig_events", topic: "events", open: "ev_pulses.lua",
     info: "<code>zerocross</code>, <code>peaks</code>, <code>schmitt</code> (siglua's events) on a sine and a pulse train; <code>rate</code>, <code>resample</code> on the clock; <code>norm</code>, <code>dot</code>, <code>cross</code> on a 3-D vector." },
   grid: { title: "Three-phase", section: "sig_grid", topic: "grid", open: "grid_meter.lua",
     info: "A 2 Hz three-phase grid with a 5th harmonic and a sag: <code>pll</code>, <code>clarke</code>, <code>park</code> (the α–β circle), <code>pq</code> power, and <code>grid</code>, a power-quality meter." },
+  // held (not in the menu, lin_*.lua not in siglua-demos/index.json) until a
+  // dashboard release ships siglua with sig.rls fixed (P loses symmetry and,
+  // with lambda < 1, diverges after a minute on arm64)
+  linalg: { held: true, title: "Linear algebra & estimation", section: "sig_linalg", topic: "linalg", open: "lin_kalman.lua",
+    info: "<code>kalman</code> tracks a noisy figure-of-eight through sensor dropouts, <code>polyfit</code>/<code>polyval</code> look 0.5 s ahead; <code>rls</code> (λ 0.98 vs 1), <code>lstsq</code> and <code>svd</code> fit a plant whose gain switches; <code>lms</code> cancels a hum with a reference sensor." },
 };
 for (const k of Object.keys(SETS)) SETS[k].layout ??= `/opt/mads-demo/layouts/${k}.json`;
 
@@ -294,7 +299,7 @@ async function main() {
     siglua: await folder("siglua"),
     "siglua-demos": await folder("siglua-demos"),
     layouts: Object.fromEntries(await Promise.all(
-      Object.keys(SETS).filter(Boolean).map(async (k) => [`${k}.json`, await text(`demo/layouts/${k}.json`)]))),
+      Object.keys(SETS).filter((k) => k && !SETS[k].held).map(async (k) => [`${k}.json`, await text(`demo/layouts/${k}.json`)]))),
   };
   let fetched = 0;
   window.imageBytesFetched = () => fetched;

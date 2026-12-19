@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 work=${WORK:-$root/build/image}
 UNKERNEL_CMD=${UNKERNEL_CMD:-npx -y unkernel@0.2.0-261128-df6d726}
-MADS_VERSION=${MADS_VERSION:-v3.1.0}
+MADS_VERSION=${MADS_VERSION:-v3.1.1}
 
 mkdir -p "$work"
 cp "$1" "$work/signals.plugin"

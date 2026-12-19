@@ -1,7 +1,7 @@
 {
   "image": "mads-demo.erofs",
-  "size": 89591808,
-  "sha256": "01b7e809404b4dd820e9a0b6638713db6e5ed3ce22bc2dd88263589c7992ef4f",
+  "size": 89731072,
+  "sha256": "fedb9f2af9843e4bcc701fc487452b7f65616f59ab322337ae4d519b1c091323",
   "parts": [
     {
       "file": "mads-demo.erofs.000",
@@ -9,7 +9,7 @@
     },
     {
       "file": "mads-demo.erofs.001",
-      "size": 42405888
+      "size": 42545152
     }
   ]
 }

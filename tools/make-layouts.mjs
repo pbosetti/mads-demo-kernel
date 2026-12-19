@@ -60,7 +60,7 @@ const sets = {};
   ] };
 }
 {
-  const t = run("spec_tones", "/spectral/tones"), w = run("waterfall", "/spectral/switching"), a = run("spec_arma", "/spectral/ar");
+  const t = run("spec_tones", "/spectral/tones"), w = run("waterfall", "/spectral/sweep"), a = run("spec_arma", "/spectral/ar");
   sets.spectral = { scripts: [t, w, a], views: [
     // an XY curve takes the x array and the y array, and draws one curve
     view("XY curve", 1, [o(t, "spectrum") + "/x", o(t, "spectrum") + "/y"]),
@@ -84,6 +84,20 @@ const sets = {};
     ts(1, ["/grid/vi[0]", "/grid/vi[1]", "/grid/vi[2]", "/grid/vi[3]"]),
     ts(2, [o(f, "d"), o(f, "q"), o(p, "p"), o(p, "q")]),
     view("XY", 3, [alpha, beta], { series: [[{ key: alpha, index: -1 }, { key: beta, index: -1 }]], fade: true, markers: false }),
+  ] };
+}
+{
+  const k = run("lin_kalman", "/linalg/pos"), p = run("lin_poly", "/linalg/pos"),
+    r = run("lin_rls", "/linalg/plant"), l = run("lin_lms", "/linalg/anc");
+  const xy = (x, y) => [{ key: x, index: -1 }, { key: y, index: -1 }];
+  sets.linalg = { scripts: [k, p, r, l], views: [
+    // measured (noisy), Kalman estimate, polyfit 0.5 s ahead
+    view("XY", 1, ["/linalg/pos", o(k, "x"), o(k, "y"), o(p, "px"), o(p, "py")], { series: [
+      [{ key: "/linalg/pos", index: 0 }, { key: "/linalg/pos", index: 1 }],
+      xy(o(k, "x"), o(k, "y")), xy(o(p, "px"), o(p, "py")),
+    ], fade: true, markers: false }),
+    ts(2, [o(r, "a"), o(r, "a_avg"), o(r, "b"), o(r, "a_ls")]),
+    ts(3, ["/linalg/anc[0]", o(l, "cleaned")]),
   ] };
 }
 

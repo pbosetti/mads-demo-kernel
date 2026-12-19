@@ -11,9 +11,9 @@
     },
     {
       "script": "waterfall",
-      "input": "/spectral/switching",
+      "input": "/spectral/sweep",
       "enabled": true,
-      "output": "~waterfall:spectral.switching"
+      "output": "~waterfall:spectral.sweep"
     },
     {
       "script": "spec_arma",
@@ -35,7 +35,7 @@
       "type": "Heatmap",
       "id": 2,
       "sources": [
-        "/~waterfall:spectral.switching/waterfall"
+        "/~waterfall:spectral.sweep/waterfall"
       ],
       "options": {
         "auto_range": true

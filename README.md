@@ -5,7 +5,7 @@ A MADS v3 network that runs entirely in the browser: a broker, a
 and `mads-dashboard` (X11, on the guest framebuffer), with an editor for the
 dashboard's Lua scripts below it. The Linux kernel is
 [unkernel](https://github.com/pithings/unkernel) (Linux compiled to
-WebAssembly); the userland is Debian 13 arm64 with the stock MADS v3.1.0
+WebAssembly); the userland is Debian 13 arm64 with the stock MADS v3.1.1
 `.deb`. Nothing is installed and no server is needed: the page is static.
 
 ## Layout
@@ -57,16 +57,24 @@ script in the scripts panel. The restart takes 5 to 10 s.
 |---|---|---|
 | Statistics | `stats`: a level with steps and a random walk; two correlated channels | `stats_smooth` (stats, ewma, mstats), `stats_change` (drift, cusum), `stats_corr` (cov) |
 | Filters | `filters`: a sine with a 10 Hz hum; a sine with spikes; a triangle | `filt_hum` (notch, butter, fir, lowpass), `filt_spikes` (median, hampel, savgol), `filt_calculus` (deriv, integ, highpass, savgol derivative) |
-| Spectral & correlation | `spectral`: two tones; tones taking turns; an AR(2) | `spec_tones` (amp, peakfreq, goertzel, welch), siglua's `waterfall` (stft), `spec_arma` (autocorr: ACF, PACF) |
+| Spectral & correlation | `spectral`: two tones; a chirp sweeping 1–20 Hz and back; an AR(2) | `spec_tones` (amp, peakfreq, goertzel, welch), siglua's `waterfall` (stft), `spec_arma` (autocorr: ACF, PACF) |
 | Events & time | `events`: a noisy sine; a pulse train; a 3-D vector | siglua's `events` (zerocross, peaks, schmitt), `ev_timing` (rate, resample), `ev_pulses` (schmitt edges, duty), `ev_vectors` (norm, dot, cross) |
 | Three-phase | `grid`: a 2 Hz grid, va vb vc with a 5th harmonic and a sag of b, ia ib ic lagging | `grid_frames` (pll, clarke, park), `grid_power` (pq), `grid_meter` (grid: RMS, THD, power factor, sag events) |
+| Linear algebra & estimation (held, see below) | `linalg`: a noisy figure-of-eight `[x, y]`; a plant `[u, y]` whose gain switches between 1 and 3; `[primary, reference]` of a wave under a hum | `lin_kalman` (kalman: constant-velocity tracker, dropouts, NIS), `lin_poly` (polyfit, polyval: 0.5 s look-ahead), `lin_rls` (rls with λ 0.98 and 1, lstsq, svd), `lin_lms` (lms noise cancellation) |
 
 All sets run at 50 Hz with `track_period = false`, so their generators step
 exactly 1/50 s per sample and the scripts can assume `fs = 50`; frequencies
 stay below 25 Hz (hence a 2 Hz grid, which `pll` and `grid` accept at 25
-samples per cycle). The linear-algebra group of siglua (kalman, rls, lms,
-polyfit, ...) is newer than the siglua inside the MADS v3.1.0 dashboard, so
-it has no set yet. The views are generated: edit `tools/make-layouts.mjs` and
+samples per cycle). The chirp needs signals.plugin built on SigGen 0.3
+(`SIGNALS_REV` in `plugins/build-plugins.sh`), the linear-algebra functions
+the siglua inside the MADS v3.1.1 dashboard. That siglua's `sig.rls`
+diverges after about a minute with `lambda < 1` on arm64 (rounding leaves P
+slightly asymmetric and the division by lambda amplifies the asymmetry at
+every sample), so the linear-algebra set is held: its section, layout and
+`lin_*.lua` scripts are in the repo, but the set is not in the menu. To
+enable it, once a dashboard release carries the fixed siglua: rebuild the
+image, add `<option value="linalg">` to `index.html`, the `lin_*.lua` files
+to `siglua-demos/index.json`, and drop `held: true` in `demo.js`. The views are generated: edit `tools/make-layouts.mjs` and
 run it. Its docking state extends the one captured from the dashboard
 (three views: one on top, two below).
 
@@ -117,7 +125,7 @@ manifest or plain `.erofs`), `?prefetch=0` turns off the prefetch trace,
 
 The image is Debian 13 (unkernel's `debian` distro) plus:
 
-- `Mads-v3.1.0-Linux-aarch64.deb` (GUI build, includes mads-dashboard;
+- `Mads-v3.1.1-Linux-aarch64.deb` (GUI build, includes mads-dashboard;
   `MADS_VERSION=v3.x.y image/build-image.sh ...` builds another release)
 - `xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-input-libinput
   xinit x11-xserver-utils libgl1 libglx-mesa0 libgl1-mesa-dri mesa-utils
